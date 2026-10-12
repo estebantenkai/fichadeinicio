@@ -556,15 +556,15 @@ body{font-family:var(--f);background:var(--paper);color:var(--ink);min-height:10
 <!-- ─── SUBMIT BAR ─── -->
 <div class="submit-area no-print">
   <div class="submit-inner">
-    <p class="submit-note">Los datos se guardan automáticamente en tu dispositivo.</p>
+    <p class="submit-note">Te llega un correo de confirmación al enviarla.</p>
     <div class="submit-btns">
       <button class="btn-sec" onclick="clearForm()">
         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
         Limpiar
       </button>
-      <button class="btn-main" onclick="finalizarFicha()">
+      <button class="btn-main" id="btnEnviar" onclick="finalizarFicha()">
         <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
-        Finalizar y ver resumen
+        Enviar ficha
       </button>
     </div>
   </div>
@@ -577,27 +577,16 @@ body{font-family:var(--f);background:var(--paper);color:var(--ink);min-height:10
   <div class="confirm-icon">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
   </div>
-  <h2 class="confirm-title">¡Muy bien! Llegaste al final.</h2>
+  <h2 class="confirm-title">¡Ficha recibida!</h2>
   <p class="confirm-msg">
-    Descargá el PDF con tu ficha completa y envialo por mail a
-    <a href="mailto:esteban@tenkai.com.ar">esteban@tenkai.com.ar</a>
-    para coordinar nuestro primer encuentro.
+    Gracias por completarla. Te envié un correo de confirmación a
+    <strong id="confirmMail"></strong>.
+    En los próximos días me pongo en contacto para coordinar nuestro primer encuentro.
   </p>
-
   <div id="confirmPreview" class="confirm-data-preview" style="display:none"></div>
-
-  <div class="confirm-actions">
-    <button class="btn-confirm-main" onclick="descargarPDF()">
-      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
-      Descargar PDF y enviarlo a Esteban
-    </button>
-    <button class="btn-confirm-sec" onclick="volverAlFormulario()">
-      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 12H5m7-7l-7 7 7 7"/></svg>
-      Volver y editar
-    </button>
-  </div>
 </div>
 
+<!-- ══ -->
 <!-- ══════════════════════════════════════════════════════════ -->
 <!-- DOCUMENTO PDF (solo visible al imprimir)                   -->
 <!-- ══════════════════════════════════════════════════════════ -->
@@ -654,6 +643,7 @@ function onMeetingChange(el) {
 
 // ─── STORAGE ───────────────────────────────────────────────
 const SK = 'tenkai_p0_ficha';
+const FICHA_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwfE4Lh_UzkwLMXy4XfXG36Ew61LqSilAC2LciSJmYIgqEndONRrS-CUKPtnCZopVo/exec';
 function getFormData() {
   const avail = {};
   document.querySelectorAll('input[name="avail"]:checked').forEach(cb => {
@@ -915,21 +905,26 @@ function buildPdfDocument(d) {
 }
 
 // ─── CONFIRM PREVIEW ───────────────────────────────────────
+function escapeHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 function buildConfirmPreview(d) {
   const reuniones = d.reuniones==='otra'?`${d.reuniones_custom||'?'} (personalizado)`:d.reuniones;
   const trabaja   = d.trabaja==='si'?`${d.cargo||''} en ${d.empresa||''}`:'En transición laboral';
   return `
-    <strong>Nombre:</strong> ${d.nombre}<br>
-    <strong>Mail:</strong> ${d.mail}<br>
-    <strong>WhatsApp:</strong> ${d.whatsapp}<br>
-    <strong>Situación:</strong> ${trabaja}<br>
-    <strong>Desafío:</strong> ${d.desafio}<br>
-    <strong>Reuniones:</strong> ${reuniones} · ${d.pago}<br>
-    <strong>Zona horaria:</strong> ${d.zona_horaria}`;
+    <strong>Nombre:</strong> ${escapeHtml(d.nombre)}<br>
+    <strong>Mail:</strong> ${escapeHtml(d.mail)}<br>
+    <strong>WhatsApp:</strong> ${escapeHtml(d.whatsapp)}<br>
+    <strong>Situación:</strong> ${escapeHtml(trabaja)}<br>
+    <strong>Desafío:</strong> ${escapeHtml(d.desafio)}<br>
+    <strong>Reuniones:</strong> ${escapeHtml(reuniones)} · ${escapeHtml(d.pago)}<br>
+    <strong>Zona horaria:</strong> ${escapeHtml(d.zona_horaria)}`;
 }
 
-// ─── FINALIZAR ─────────────────────────────────────────────
-function finalizarFicha() {
+// ─── FINALIZAR (envío a Google Sheets + mails) ─────────────
+async function finalizarFicha() {
   const missing = validateRequired();
   if(missing.length) {
     const firstError = document.querySelector('.input-error, .group-error');
@@ -937,39 +932,43 @@ function finalizarFicha() {
     showToast(`⚠️  Falta: ${missing[0]}${missing.length>1?` (+${missing.length-1} más)`:''}`, 3500);
     return;
   }
+
+  const btn = document.getElementById('btnEnviar');
+  btn.disabled = true;
+  btn.textContent = 'Enviando…';
+
   saveToStorage();
   const d = getFormData();
 
-  // Build PDF document
-  document.getElementById('pdfDoc').innerHTML = buildPdfDocument(d);
+  try {
+    // text/plain evita el preflight de CORS que Apps Script no responde
+    const res = await fetch(FICHA_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(d)
+    });
+    const json = await res.json();
+    if(json.result !== 'success') throw new Error(json.error || 'respuesta inesperada');
 
-  // Build confirm preview
+    localStorage.removeItem(SK);
+    mostrarConfirmacion(d);
+  } catch(err) {
+    console.error('Error al enviar la ficha:', err);
+    showToast('No pudimos enviar la ficha. Revisá tu conexión e intentá de nuevo.', 4500);
+    btn.disabled = false;
+    btn.textContent = 'Enviar ficha';
+  }
+}
+
+function mostrarConfirmacion(d) {
+  document.getElementById('confirmMail').textContent = d.mail;
   const prev = document.getElementById('confirmPreview');
   prev.innerHTML = buildConfirmPreview(d);
   prev.style.display = 'block';
-
-  // Show confirm screen
-  document.querySelector('.main-form').style.display = 'none';
-  document.querySelector('.hero').style.display = 'none';
-  document.querySelector('.submit-area').style.display = 'none';
-  document.querySelector('.tk-footer').style.display = 'none';
-  document.querySelector('.progress-bar').style.display = 'none';
+  ['.main-form','.hero','.submit-area','.tk-footer','.progress-bar'].forEach(sel => {
+    document.querySelector(sel).style.display = 'none';
+  });
   document.getElementById('confirmScreen').style.display = 'flex';
-  window.scrollTo(0,0);
-}
-
-function descargarPDF() {
-  showToast('🖨  Abriendo diálogo de impresión / guardado como PDF…', 2500);
-  setTimeout(()=>window.print(), 600);
-}
-
-function volverAlFormulario() {
-  document.getElementById('confirmScreen').style.display = 'none';
-  document.querySelector('.main-form').style.display = 'block';
-  document.querySelector('.hero').style.display = '';
-  document.querySelector('.submit-area').style.display = '';
-  document.querySelector('.tk-footer').style.display = '';
-  document.querySelector('.progress-bar').style.display = '';
   window.scrollTo(0,0);
 }
 
