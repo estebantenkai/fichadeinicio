@@ -527,15 +527,25 @@ footer.tkstd .tks-copy{font-size:9.5px;letter-spacing:.14em;color:rgba(255,255,2
     <div class="field-group">
       <label class="field-lbl" for="como_conocio">¿Cómo conociste la marca? <span class="req">*</span></label>
       <select class="f-select" id="como_conocio" style="max-width:360px">
+        <!-- Lista única de fuentes: los value coinciden con el dashboard de Tenkai. Si cambiás una, cambiá la otra. -->
         <option value="" disabled selected>Seleccioná una opción</option>
-        <option>Referido por alguien</option>
-        <option>LinkedIn</option>
-        <option>Instagram</option>
-        <option>Google / Búsqueda web</option>
-        <option>Evento o conferencia</option>
-        <option>Podcast</option>
-        <option>Ya era cliente de Tenkai</option>
-        <option>Otro</option>
+        <option value="Referencia">Me lo recomendó alguien</option>
+        <option value="Ex cliente">Ya trabajé antes con Tenkai</option>
+        <option value="LinkedIn">LinkedIn</option>
+        <option value="Instagram">Instagram</option>
+        <option value="TikTok">TikTok</option>
+        <option value="Facebook">Facebook</option>
+        <option value="Google">Búsqueda en Google</option>
+        <option value="ChatGPT">ChatGPT</option>
+        <option value="Gemini">Gemini</option>
+        <option value="Claude">Claude</option>
+        <option value="Perplexity">Perplexity</option>
+        <option value="UDESA">Universidad de San Andrés</option>
+        <option value="UNLP">UNLP</option>
+        <option value="LZ">LZ Transformaciones</option>
+        <option value="Evento">Evento o conferencia</option>
+        <option value="Podcast">Podcast</option>
+        <option value="Otro">Otro</option>
       </select>
     </div>
 
@@ -905,7 +915,7 @@ function buildPdfDocument(d) {
         <span class="pdf-label">Bloques disponibles</span>
         ${availHtml}
       </div>
-      <div class="pdf-row"><span class="pdf-label">¿Cómo conoció Tenkai?</span><span class="pdf-val">${d.como_conocio||'—'}</span></div>
+      <div class="pdf-row"><span class="pdf-label">¿Cómo conoció Tenkai?</span><span class="pdf-val">${(document.querySelector('#como_conocio option[value="'+d.como_conocio+'"]')||{}).textContent||d.como_conocio||'—'}</span></div>
       ${d.notas_extra?`<div class="pdf-row" style="flex-direction:column;gap:4px"><span class="pdf-label">Notas adicionales</span><div class="pdf-val-block">${d.notas_extra}</div></div>`:''}
     </div>
 
@@ -962,6 +972,10 @@ async function finalizarFicha() {
     if(json.result !== 'success') throw new Error(json.error || 'respuesta inesperada');
 
     localStorage.removeItem(SK);
+    // Conversión en Google Analytics (el código de GA se inyecta desde Netlify)
+    if (typeof gtag === 'function') {
+      gtag('event', 'generate_lead', { form_name: 'ficha_de_inicio', fuente: d.como_conocio || '' });
+    }
     mostrarConfirmacion(d);
   } catch(err) {
     console.error('Error al enviar la ficha:', err);
